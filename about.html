@@ -25,7 +25,7 @@
                 
 
                   <div class="i-txt">
-                    <h2 class="txt-t">*YOU CAN MOVE TEXT BLOCKS</h2>
+                    <h2 class="txt-t" id="hint">*YOU CAN MOVE TEXT BLOCKS</h2>
                   </div>
         </div>
               </section>
@@ -77,8 +77,6 @@ let offsetY = 0;
 let isDragging = false;
 
 draggableElements.forEach(element => {
-  randomizePosition(element);
-
   element.addEventListener('mousedown', startDragging);
   element.addEventListener('touchstart', startDragging);
   element.addEventListener('mousemove', drag);
@@ -88,33 +86,54 @@ draggableElements.forEach(element => {
   element.addEventListener('mouseleave', stopDragging);
 });
 
-function randomizePosition(element) {
-  const randomX = Math.floor(Math.random() * (window.innerWidth - element.offsetWidth));
-  const randomY = Math.floor(Math.random() * (window.innerHeight - element.offsetHeight));
-  element.style.left = `${randomX}px`;
-  element.style.top = `${randomY}px`;
+placeBlocks();
 
-  if (isOverlapping(element)) {
-    randomizePosition(element);
-  }
-}
-
-function isOverlapping(element) {
-  const rect1 = element.getBoundingClientRect();
-  for (let i = 0; i < draggableElements.length; i++) {
-    if (draggableElements[i] !== element) {
-      const rect2 = draggableElements[i].getBoundingClientRect();
-      if (
-        rect1.left < rect2.right &&
-        rect1.right > rect2.left &&
-        rect1.top < rect2.bottom &&
-        rect1.bottom > rect2.top
-      ) {
-        return true;
-      }
+// Случайная раскладка блоков без наложений.
+// Телефон (до 850px): блоки только ниже подсказки, чтобы не закрывать (ARCHIVE) и (HOME).
+// Если без наложений блоки не помещаются на экран, место растёт вниз и страница листается.
+function placeBlocks() {
+  const phone = window.matchMedia('(max-width: 850px)').matches;
+  const minY = phone ? Math.ceil(document.getElementById('hint').getBoundingClientRect().bottom + window.scrollY) + 8 : 0;
+  const sizes = Array.from(draggableElements, element => {
+    const rect = element.getBoundingClientRect();
+    return [Math.ceil(rect.width), Math.ceil(rect.height)];
+  });
+  let spots = null;
+  for (let maxY = window.innerHeight; !spots && maxY < window.innerHeight + 2000; maxY += 40) {
+    for (let round = 0; round < 200 && !spots; round++) {
+      spots = randomSpots(sizes, minY, maxY);
     }
   }
-  return false;
+  if (!spots) {
+    // запасной путь: блоки друг под другом
+    let y = minY;
+    spots = sizes.map(([w, h]) => { const spot = [0, y]; y += h; return spot; });
+  }
+  draggableElements.forEach((element, i) => {
+    element.style.left = `${spots[i][0]}px`;
+    element.style.top = `${spots[i][1]}px`;
+  });
+}
+
+// Места для всех блоков по очереди; null, если очередной блок не нашёл места за 200 попыток
+function randomSpots(sizes, minY, maxY) {
+  const spots = [];
+  for (const [w, h] of sizes) {
+    let spot = null;
+    for (let tries = 0; tries < 200 && !spot; tries++) {
+      const x = Math.floor(Math.random() * (window.innerWidth - w));
+      const y = Math.floor(minY + Math.random() * Math.max(0, maxY - h - minY));
+      const free = spots.every(([sx, sy], i) => x >= sx + sizes[i][0] || x + w <= sx || y >= sy + sizes[i][1] || y + h <= sy);
+      if (free) {
+        spot = [x, y];
+      }
+    }
+    if (!spot) {
+      return null;
+    }
+    spots.push(spot);
+  }
+  return spots;
 }
 
 // Остальной код без изменений
@@ -151,8 +170,9 @@ function drag(event) {
     clientY = event.touches[0].clientY;
   }
 
-  const newX = clientX - offsetX;
-  const newY = clientY - offsetY;
+  // + прокрутка страницы: на телефоне раскладка бывает длиннее экрана
+  const newX = clientX - offsetX + window.scrollX;
+  const newY = clientY - offsetY + window.scrollY;
 
   activeElement.style.left = `${newX}px`;
   activeElement.style.top = `${newY}px`;

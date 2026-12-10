@@ -453,10 +453,14 @@ height: 0;
 }
 
 @media (max-width: 850px) {
+    /* телефон, About: текст 14 px, как в книге; строки ровно влево, без растянутых пробелов */
     .draggable h2{
-        font-size: 12px;
+        font-size: 16px;
     }
 .draggable{
-    font-size: 10px;
+    font-size: 14px;
+}
+.draggable p{
+    text-align: left;
 }
 }
