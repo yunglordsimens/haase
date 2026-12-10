@@ -1,6 +1,9 @@
 async function init() {
   const node = document.querySelector("#type-text");
 
+  // Синий экран есть только на главной
+  if (!node) return;
+
   node.innerText = "";
 
   let inViewport = false;
@@ -12,13 +15,13 @@ async function init() {
 
   while (true) {
     if (inViewport) {
-      await node.type("HAASE", "Arial");
+      await typeText(node, "HAASE", "Arial");
       await sleep(1000);
-      await node.delete("HAASE");
+      await deleteText(node, "HAASE");
       await sleep(500);
-      await node.type("ⰳⰰⰰⰸⰵ", "glagol");
+      await typeText(node, "ⰳⰰⰰⰸⰵ", "glagol");
       await sleep(1000);
-      await node.delete("ⰳⰰⰰⰸⰵ");
+      await deleteText(node, "ⰳⰰⰰⰸⰵ");
       await sleep(500);
     } else {
       await sleep(1000);
@@ -30,41 +33,36 @@ async function init() {
 
 const sleep = (time) => new Promise((resolve) => setTimeout(resolve, time));
 
-class TypeAsync extends HTMLSpanElement {
-  get typeInterval() {
-    const randomMs = 200 * Math.random() + 100; // Random interval between 100ms and 400ms
-    return randomMs;
-  }
+// Обычные функции вместо <span is="...">: Safari не поддерживает
+// расширение встроенных элементов, и синий экран оставался пустым
+const typeInterval = () => 200 * Math.random() + 100; // Random interval between 100ms and 300ms
 
-  async type(text, font1, font2) {
-    const words = text.split(" ");
-    for (let i = 0; i < words.length; i++) {
-      const word = words[i];
-      const font = i % 2 === 0 ? font1 : font2;
-      this.style.fontFamily = font;
+async function typeText(node, text, font1, font2) {
+  const words = text.split(" ");
+  for (let i = 0; i < words.length; i++) {
+    const word = words[i];
+    const font = i % 2 === 0 ? font1 : font2;
+    node.style.fontFamily = font;
 
-      for (let j = 0; j < word.length; j++) {
-        this.innerText += word[j];
-        await sleep(this.typeInterval);
-      }
-      if (i !== words.length - 1) {
-        this.innerText += " ";
-      }
+    for (let j = 0; j < word.length; j++) {
+      node.innerText += word[j];
+      await sleep(typeInterval());
     }
-    await sleep(500); // Delay after typing the entire text
-  }
-
-  async delete(text) {
-    const length = this.innerText.length;
-    const deleteInterval = Math.floor(500 / length); // Distribute the deletion over 500ms
-    for (let i = length; i >= 0; i--) {
-      this.innerText = text.substring(0, i);
-      await sleep(deleteInterval);
+    if (i !== words.length - 1) {
+      node.innerText += " ";
     }
   }
+  await sleep(500); // Delay after typing the entire text
 }
 
-customElements.define("type-async", TypeAsync, { extends: "span" });
+async function deleteText(node, text) {
+  const length = node.innerText.length;
+  const deleteInterval = Math.floor(500 / length); // Distribute the deletion over 500ms
+  for (let i = length; i >= 0; i--) {
+    node.innerText = text.substring(0, i);
+    await sleep(deleteInterval);
+  }
+}
 
 init();
 
@@ -72,6 +70,8 @@ init();
 const scrollContainer = document.querySelector(".link-m");
 
 function handleResize() {
+  // На главной списка .link-m нет: без проверки падал весь скрипт ниже
+  if (!scrollContainer) return;
   if (window.innerWidth < 1000) {
     scrollContainer.addEventListener("wheel", handleWheelScroll);
   } else {
@@ -185,8 +185,9 @@ images.forEach(img => {
     // Размещаем копию по центру экрана
     const pageWidth = window.innerWidth;
     const pageHeight = window.innerHeight;
-    const imgWidth = clonedImg.width;
-    const imgHeight = clonedImg.height;
+    // Размер берём у оригинала: копия с loading="lazy" может быть ещё пустой
+    const imgWidth = this.naturalWidth;
+    const imgHeight = this.naturalHeight;
     const x = (pageWidth - imgWidth) / 20;
     const y = (pageHeight - imgHeight) / 20;
     clonedImg.style.left = `${x}px`;
