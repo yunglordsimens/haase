@@ -383,7 +383,10 @@ width: 0;
 height: 0;
 }
     .sticky{
-        position: relative;
+        position: sticky; /* телефон: оглавление сверху остаётся на месте при прокрутке */
+        top: 0;
+        z-index: 10;
+        background-color: white;
     }
     main {
         flex-basis: 100%;
